@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Helpline Workflow Review Game</title>
+<style>
+  body { font-family: Calibri, sans-serif; background: #eef2f8; margin: 0; padding: 0; }
+  header { background: #2b368f; color: white; padding: 16px; text-align: center; font-size: 22px; }
+  #container { max-width: 900px; margin: 30px auto; background: white; padding: 30px; border-radius: 6px; box-shadow: 0 0 8px rgba(0,0,0,0.1); }
+  .option { display: flex; align-items: center; margin: 10px 0; }
+  .option input { margin-right: 10px; }
+  button { background: #2b368f; color: white; border: none; padding: 10px 16px; margin-top: 15px; border-radius: 4px; cursor: pointer; font-size: 15px; }
+  button:hover { background: #1f276e; }
+  .correct { color: green; font-weight: bold; }
+  .incorrect { color: red; font-weight: bold; }
+  #progress { height: 8px; background: #ddd; margin-top: 20px; border-radius: 4px; overflow: hidden; }
+  #bar { height: 8px; background: #2b368f; width: 0%; transition: width 0.3s; }
+  .center { text-align: center; }
+  @media (max-width: 600px) { #container { padding: 20px; } }
+</style>
+</head>
+<body>
+<header>Helpline Workflow Review Game</header>
+<div id="container">
+
+  <!-- Start Page -->
+  <div id="startPage">
+    <h2>Helpline Workflow Training Simulator</h2>
+    <p>This training simulation reviews proper workflow when handling helpline calls in the eCIRTS system.</p>
+    <ul>
+      <li>15 workflow questions</li>
+      <li>Some questions allow multiple answers</li>
+      <li>Incorrect answers may be retried</li>
+    </ul>
+    <div class="center">
+      <button id="startBtn">Begin Training</button>
+    </div>
+  </div>
+
+  <!-- Game Page -->
+  <div id="game" style="display:none;">
+    <h3 id="scenario"></h3>
+    <h4 id="question"></h4>
+    <p id="multiLabel"></p>
+    <div id="choices"></div>
+    <div id="feedback"></div>
+    <div id="explanation"></div>
+    <div class="center">
+      <button id="nextBtn" style="display:none;">Next Step</button>
+    </div>
+    <div id="progress"><div id="bar"></div></div>
+    <p>Score: <span id="score">0</span></p>
+  </div>
+
+  <!-- Finish Page -->
+  <div id="finishPage" class="center" style="display:none;">
+    <h2>Training Complete</h2>
+    <p>Your Final Score:</p>
+    <h1 id="finalScore"></h1>
+    <button id="downloadBtn">Download My Answers</button>
+    <br><br>
+    <button onclick="location.reload()">Restart Training</button>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  let step = 0, score = 0, answersLog = [];
+
+  const questions = [
+    {
+      scenario: "A caregiver calls regarding an older adult who recently stopped driving and needs help accessing medical appointments.",
+      question: "What is the FIRST action a helpline specialist should take in eCIRTS?",
+      multi: false,
+      answers: [
+        {t:"Search for the client record using Client Search", correct:true},
+        {t:"Create a new client immediately", correct:false},
+        {t:"Open Resource Search", correct:false},
+        {t:"Document interaction before searching", correct:false}
+      ],
+      explanation: "The eCIRTS workflow requires searching for an existing client before creating new records."
+    },
+    {
+      scenario: "You locate a potential client record.",
+      question: "Which steps are required to confirm the record before updating?",
+      multi: true,
+      answers: [
+        {t:"Verify name and date of birth with the caller", correct:true},
+        {t:"Confirm address or county", correct:true},
+        {t:"Immediately update information without verification", correct:false},
+        {t:"Confirm you have the correct individual", correct:true}
+      ],
+      explanation: "Verification prevents updating the wrong client record."
+    },
+    {
+      scenario: "The client is confirmed. The caller states that they would be interested in transportation services.",
+      question: "Which eCIRTS functions are used to identify available services?",
+      multi: true,
+      answers: [
+        {t:"Resource Search", correct:true},
+        {t:"Service Category filters", correct:true},
+        {t:"Interaction Notes", correct:false},
+        {t:"County filters", correct:true}
+      ],
+      explanation: "Resource search tools allow filtering services by taxonomy term, type, and geography."
+    },
+    {
+      scenario: "The caller reports that issues with transportation have also affected the client's ability to get groceries.",
+      question: "What should the specialist do to conduct a needs assessment?",
+      multi: true,
+      answers: [
+        {t:"Ask probing questions about both needs", correct:true},
+        {t:"Document needs in the interaction", correct:true},
+        {t:"Ignore secondary needs", correct:false},
+        {t:"Identify possible service categories", correct:true}
+      ],
+      explanation: "A needs assessment should capture all issues mentioned during the call."
+    },
+    {
+      scenario: "After discussing the client's needs with the caregiver, you identify a potential unmet need regarding nutrition.",
+      question: "What resources could you recommend to meet the client's nutrition needs?",
+      multi: true,
+      answers: [
+        {t:"Transportation services", correct:true},
+        {t:"Home-delivered meals", correct:true},
+        {t:"Long-Term Care (LTC) program", correct:true},
+        {t:"Congregate meal site", correct:true}
+      ],
+      explanation: "Recommend resources that assist the client with accessing meals."
+    },
+    {
+      scenario: "While searching resources you find several options.",
+      question: "Which filters help narrow results in eCIRTS?",
+      multi: true,
+      answers: [
+        {t:"Service Category", correct:true},
+        {t:"County", correct:true},
+        {t:"Eligibility filters", correct:true},
+        {t:"Agent notes", correct:false}
+      ],
+      explanation: "Filtering ensures results match client needs and location."
+    },
+    {
+      scenario: "A service is identified but eligibility may vary.",
+      question: "What should the specialist verify before giving the referral?",
+      multi: true,
+      answers: [
+        {t:"Service area coverage", correct:true},
+        {t:"Eligibility requirements", correct:true},
+        {t:"Operating hours", correct:true},
+        {t:"Distance from client's home", correct:false}
+      ],
+      explanation: "Resources must be appropriate to the client's situation."
+    },
+    {
+      scenario: "Now that you have identified potential resources, you explain each resource to the caller.",
+      question: "What information should be communicated to the caller?",
+      multi: true,
+      answers: [
+        {t:"Agency name", correct:true},
+        {t:"Contact method", correct:true},
+        {t:"Description of service", correct:true},
+        {t:"Personal opinions about the agency", correct:false}
+      ],
+      explanation: "Referrals should provide objective service information."
+    },
+    {
+      scenario: "The caller asks for additional options.",
+      question: "What should the specialist do?",
+      multi: false,
+      answers: [
+        {t:"Search for additional resources", correct:true},
+        {t:"End the call", correct:false},
+        {t:"Tell them to search online", correct:false},
+        {t:"Skip documentation", correct:false}
+      ],
+      explanation: "Specialists should attempt to identify multiple resources when possible."
+    },
+    {
+      scenario: "Based on the interaction, you determine that Home and Community-Based Services (HCBS) may be appropriate.",
+      question: "What scripts would you use to explain the waitlist process?",
+      multi: true,
+      answers: [
+        {t:"The first step in the process is completing a telephone assessment. The assessment takes place over the phone and will take about 45 minutes to an hour.", correct:true},
+        {t:"After the assessment the intake specialist will explain what wait lists you appear to be eligible for, and you will be placed on those wait lists.", correct:true},
+        {t:"If and when the funds become available for you someone will be giving you a call to go over the next steps in the process.", correct:true},
+        {t:"Services are immediate and will begin directly after the assessment.", correct:false}
+      ],
+      explanation: "Explain the assessment and waitlist process using scripts to ensure SRA messaging is clear."
+    },
+    {
+      scenario: "The caller asks if you think the client would be eligible for a waitlist program.",
+      question: "How should you respond to the inquiry?",
+      multi: false,
+      answers: [
+        {t:"Tell the caller that the client is guaranteed eligibility", correct:false},
+        {t:"Explain that eligibility is dependent on the resource and determined by the service provider", correct:true},
+        {t:"Give personal opinions on the question", correct:false},
+        {t:"Ignore the question", correct:false}
+      ],
+      explanation: "SRA does not determine eligibility for services."
+    },
+    {
+      scenario: "You determine the caller may benefit from caregiver support services.",
+      question: "Which actions are appropriate?",
+      multi: true,
+      answers: [
+        {t:"Search caregiver support programs", correct:true},
+        {t:"Provide referral information", correct:true},
+        {t:"Document discussion", correct:true},
+        {t:"Ignore caregiver concerns", correct:false}
+      ],
+      explanation: "Caregiver needs should also be addressed when relevant."
+    },
+    {
+      scenario: "You have provided several referrals.",
+      question: "What should happen before closing the call?",
+      multi: true,
+      answers: [
+        {t:"Confirm the caller understands next steps", correct:true},
+        {t:"Ask if additional help is needed", correct:true},
+        {t:"End call abruptly", correct:false},
+        {t:"Review referral information", correct:true}
+      ],
+      explanation: "Ensure the client has all necessary information about the referral."
+    },
+    {
+      scenario: "The call is nearing completion.",
+      question: "What must be documented in the contact record?",
+      multi: true,
+      answers: [
+        {t:"Needs discussed", correct:true},
+        {t:"Referrals provided", correct:true},
+        {t:"Call outcome", correct:true},
+        {t:"Personal opinions", correct:false}
+      ],
+      explanation: "Documentation ensures continuity and reporting accuracy."
+    },
+    {
+      scenario: "The next step is to document resources provided.",
+      question: "What is the first step to populate the Resources Provided tab in the contact record?",
+      multi: false,
+      answers: [
+        {t:"File > Save Contact twice", correct:true},
+        {t:"Close the contact record", correct:false},
+        {t:"Create a new contact record", correct:false},
+        {t:"Refresh the window", correct:false}
+      ],
+      explanation: "The contact record must be saved TWICE to populate the Resources Provided tab."
+    }
+  ];
+
+  const startBtn = document.getElementById("startBtn");
+  const nextBtn = document.getElementById("nextBtn");
+  const downloadBtn = document.getElementById("downloadBtn");
+
+  startBtn.addEventListener("click", startGame);
+  nextBtn.addEventListener("click", nextQuestion);
+  downloadBtn.addEventListener("click", downloadAnswers);
+
+  function startGame() {
+    document.getElementById("startPage").style.display = "none";
+    document.getElementById("game").style.display = "block";
+    step = 0; score = 0; answersLog = [];
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    const q = questions[step];
+    document.getElementById("scenario").innerText = q.scenario;
+    document.getElementById("question").innerText = q.question;
+    document.getElementById("multiLabel").innerText = q.multi ? "Select ALL that apply" : "";
+    document.getElementById("feedback").innerHTML = "";
+    document.getElementById("explanation").innerHTML = "";
+    nextBtn.style.display = "none";
+
+    const choicesDiv = document.getElementById("choices");
+    choicesDiv.innerHTML = "";
+    q.answers.forEach((a,i)=>{
+      if(q.multi){
+        choicesDiv.innerHTML += `<div class="option">
+          <input type="checkbox" id="choice${i}" value="${i}">
+          <label for="choice${i}">${a.t}</label>
+        </div>`;
+      } else {
+        choicesDiv.innerHTML += `<div class="option">
+          <input type="radio" name="ans" id="choice${i}" value="${i}">
+          <label for="choice${i}">${a.t}</label>
+        </div>`;
+      }
+    });
+
+    choicesDiv.innerHTML += `<div class="center"><button id="submitBtn">Submit Answer</button></div>`;
+    document.getElementById("submitBtn").onclick = checkAnswer;
+    updateProgress();
+  }
+
+  function checkAnswer() {
+    const q = questions[step];
+    let correct = true, selected = [];
+    if(q.multi){
+      document.querySelectorAll("#choices input").forEach((box,i)=>{
+        if(box.checked) selected.push(q.answers[i].t);
+        if(box.checked !== q.answers[i].correct) correct = false;
+      });
+    } else {
+      const r = document.querySelector('input[name="ans"]:checked');
+      if(!r){ alert("Please select an answer."); return; }
+      selected.push(q.answers[r.value].t);
+      if(!q.answers[r.value].correct) correct = false;
+    }
+
+    answersLog.push({question:q.question, answer:selected});
+
+    if(correct){
+      score += 10;
+      document.getElementById("feedback").innerHTML = '<p class="correct">Correct!</p>';
+      nextBtn.style.display = "inline-block";
+    } else {
+      document.getElementById("feedback").innerHTML = '<p class="incorrect">Incorrect — try again.</p>';
+    }
+
+    document.getElementById("explanation").innerText = q.explanation;
+    document.getElementById("score").innerText = score;
+  }
+
+  function nextQuestion(){
+    step++;
+    if(step >= questions.length) endGame();
+    else renderQuestion();
+  }
+
+  function updateProgress(){
+    document.getElementById("bar").style.width = (step/questions.length*100)+"%";
+  }
+
+  function endGame(){
+    document.getElementById("game").style.display = "none";
+    document.getElementById("finishPage").style.display = "block";
+    document.getElementById("finalScore").innerText = score + " / " + (questions.length*10);
+  }
+
+  function downloadAnswers(){
+    let txt = "Helpline Workflow Training Results\n\n";
+    answersLog.forEach((a,i)=>{
+      txt += `Question ${i+1}: ${a.question}\nAnswer: ${a.answer.join(", ")}\n\n`;
+    });
+    const blob = new Blob([txt], {type:"text/plain"});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "training_results.txt";
+    link.click();
+  }
+});
+</script>
+</body>
+</html>
